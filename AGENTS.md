@@ -14,4 +14,4 @@ These rules apply to every book drafted in this repository.
 - Work-in-progress books live in `drafts/<slug>/` (`README.md`, `01_story_bible.md`, `chapters/ch_*.md`).
 - Run QA with `python3 scripts/prose_linter.py drafts/<slug>`. It exits non-zero if there are critical flags (including total word count under 58,000 or missing/single-word entries in `01_story_bible.md`'s Name Lock Table) and warns if total word count is under 60,000.
 - Publish approved books with `python3 scripts/publish_to_bookbird.py <slug> [--push]`, which copies `README.md` and `chapters/ch_*.md` to `books/<slug>/`.
-- **AUTO COMMIT & PUSH**: Automatically stage, commit with a clear message, and push completed, verified changes to GitHub (`origin HEAD`) without waiting to be asked.
+- **AUTO COMMIT & PUSH**: Automatically stage, commit with a clear message, and push completed, verified changes to GitHub without waiting to be asked. If direct push to `main` is rejected (HTTP 403), push to a feature branch and open a pull request.
