@@ -113,6 +113,102 @@ def dialogue_word_ratio(text: str) -> float:
     return round(d_words / words_total, 3)
 
 
+def _parse_markdown_row(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [cell.strip() for cell in stripped.split("|")]
+
+
+def _is_separator_row(cells: list[str]) -> bool:
+    return bool(cells) and all(bool(re.fullmatch(r":?-{3,}:?", c)) for c in cells)
+
+
+def check_name_lock_table(book_dir: Path, critical: list[dict]) -> None:
+    bible_path = book_dir / "01_story_bible.md"
+    if not bible_path.exists():
+        critical.append({
+            "file": "01_story_bible.md",
+            "rule": "missing_story_bible",
+            "detail": "01_story_bible.md missing (required for Name Lock Table check)",
+        })
+        return
+
+    lines = bible_path.read_text(encoding="utf-8").splitlines()
+    heading_idx: int | None = None
+    for i, line in enumerate(lines):
+        if re.match(r"^#{1,6}\s+.*\bname\s+lock\s+table\b", line.strip(), re.IGNORECASE):
+            heading_idx = i
+            break
+
+    if heading_idx is None:
+        critical.append({
+            "file": "01_story_bible.md",
+            "rule": "missing_name_lock_table",
+            "detail": "No 'Name Lock Table' section found in 01_story_bible.md",
+        })
+        return
+
+    # Collect markdown table lines under the Name Lock Table heading until next heading
+    table_lines: list[str] = []
+    for line in lines[heading_idx + 1:]:
+        stripped = line.strip()
+        if re.match(r"^#{1,6}\s+", stripped):
+            break
+        if stripped.startswith("|") and "|" in stripped[1:]:
+            table_lines.append(stripped)
+        elif table_lines:
+            # Stop after the first contiguous markdown table block
+            break
+
+    if len(table_lines) < 2:
+        critical.append({
+            "file": "01_story_bible.md",
+            "rule": "missing_name_lock_table",
+            "detail": "Name Lock Table heading found, but no markdown table rows were detected",
+        })
+        return
+
+    header_cells = _parse_markdown_row(table_lines[0])
+    name_col = 0
+    for idx, col in enumerate(header_cells):
+        col_clean = re.sub(r"[*_`]", "", col).strip().lower()
+        if "character" in col_clean or "name" in col_clean:
+            name_col = idx
+            break
+
+    data_rows = []
+    for raw_line in table_lines[1:]:
+        cells = _parse_markdown_row(raw_line)
+        if _is_separator_row(cells):
+            continue
+        data_rows.append(cells)
+
+    if not data_rows:
+        critical.append({
+            "file": "01_story_bible.md",
+            "rule": "empty_name_lock_table",
+            "detail": "Name Lock Table contains no character rows",
+        })
+        return
+
+    for row in data_rows:
+        if name_col >= len(row):
+            continue
+        raw_name = re.sub(r"[*_`]", "", row[name_col]).strip()
+        if not raw_name:
+            continue
+        name_parts = re.findall(r"[A-Za-z][A-Za-z'’.-]*", raw_name)
+        if len(name_parts) < 2:
+            critical.append({
+                "file": "01_story_bible.md",
+                "rule": "single_word_character_name",
+                "detail": f"Name Lock Table entry must have first AND last name, got: {raw_name!r}",
+            })
+
+
 def lint_book(book_dir: Path) -> dict:
     critical: list[dict] = []
     warnings: list[dict] = []
@@ -251,6 +347,23 @@ def lint_book(book_dir: Path) -> dict:
                     "rule": f"chapter_cap:{cap_id}",
                     "detail": f"Found {len(hits)} hits (chapter cap {ch_cap})",
                 })
+
+    # Name Lock Table check in 01_story_bible.md
+    check_name_lock_table(book_dir, critical)
+
+    # Book-wide total word count check
+    if total_words < 58000:
+        critical.append({
+            "file": "BOOK_WIDE",
+            "rule": "min_total_word_count",
+            "detail": f"Total word count {total_words} is under hard minimum 58000",
+        })
+    elif total_words < 60000:
+        warnings.append({
+            "file": "BOOK_WIDE",
+            "rule": "target_total_word_count",
+            "detail": f"Total word count {total_words} is under target 60000",
+        })
 
     # Book-wide caps
     for cap_id, _ch_cap, bk_cap, _pattern in CAPS:
