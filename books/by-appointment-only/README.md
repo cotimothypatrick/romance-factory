@@ -1,0 +1,3 @@
+# By Appointment Only
+
+Hannah Sutton has spent five years keeping the Kestrel Estate's private office running like clockwork—and exactly three months refusing to be rattled by its glacial new Earl. Callum Redgrave runs meetings like a structural survey, cuts off entitled peers mid-sentence, and treats warmth like an unbudgeted liability. When a rival heritage consortium threatens to turn Oxfordshire's historic Kestrel Manor into a members-only club, a six-week autumn audit moves their working suites side by side down a quiet west-wing corridor—where dry banter, midnight kitchen raids, and fierce loyalty threaten every professional boundary they swore to keep.
